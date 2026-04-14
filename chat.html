@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Chat App</title>
+
+  <style>
+    body { margin:0; font-family:Arial; background:#111; color:white; }
+    header { background:#222; padding:15px; text-align:center; }
+    #messages { height:70vh; overflow:auto; padding:10px; }
+    .msg { padding:10px; margin:5px; border-radius:10px; max-width:60%; }
+    .me { background:#007bff; margin-left:auto; }
+    .other { background:#444; }
+    .footer { position:fixed; bottom:0; width:100%; display:flex; padding:10px; background:#222; }
+    input { flex:1; padding:10px; }
+    button { padding:10px; margin-left:5px; }
+  </style>
+</head>
+
+<body>
+
+<header id="groupName"></header>
+
+<div id="messages"></div>
+
+<div class="footer">
+  <input type="text" id="msg" placeholder="Message">
+  <button onclick="sendMsg()">Send</button>
+  <input type="file" id="file">
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase.js"></script>
+<script src="firebase.js"></script>
+
+<script>
+let name = localStorage.getItem("name");
+let group = localStorage.getItem("group");
+
+document.getElementById("groupName").innerText = "Group: " + group;
+
+// Send message
+function sendMsg(){
+  let msg = document.getElementById("msg").value;
+
+  if(msg === "") return;
+
+  firebase.database().ref("groups/"+group).push({
+    name:name,
+    message:msg,
+    type:"text"
+  });
+
+  document.getElementById("msg").value="";
+}
+
+// Upload file
+document.getElementById("file").addEventListener("change", function(){
+  let file = this.files[0];
+
+  let ref = firebase.storage().ref("files/"+file.name);
+
+  ref.put(file).then(function(snapshot){
+    snapshot.ref.getDownloadURL().then(function(url){
+
+      firebase.database().ref("groups/"+group).push({
+        name:name,
+        fileUrl:url,
+        fileName:file.name,
+        type:"file"
+      });
+
+    });
+  });
+});
+
+// Receive messages
+firebase.database().ref("groups/"+group).on("child_added", function(snapshot){
+
+  let data = snapshot.val();
+  let div = document.createElement("div");
+
+  div.classList.add("msg");
+  div.classList.add(data.name === name ? "me" : "other");
+
+  if(data.type === "text"){
+    div.innerHTML = data.message;
+  }
+
+  if(data.type === "file"){
+    div.innerHTML = "<a href='"+data.fileUrl+"' target='_blank'>📎 "+data.fileName+"</a>";
+  }
+
+  document.getElementById("messages").appendChild(div);
+});
+</script>
+
+</body>
+</html>
